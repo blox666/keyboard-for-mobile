@@ -11,13 +11,31 @@ android {
     applicationId = "com.example.quickkeys"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = 3
+    versionName = "1.2"
+  }
+
+  signingConfigs {
+    val ksPath = System.getenv("KEYSTORE_FILE")
+    val ksPassword = System.getenv("KEYSTORE_PASSWORD")
+    val keyAliasEnv = System.getenv("KEY_ALIAS")
+    val keyPasswordEnv = System.getenv("KEY_PASSWORD")
+    if (!ksPath.isNullOrBlank() && !ksPassword.isNullOrBlank() &&
+      !keyAliasEnv.isNullOrBlank() && !keyPasswordEnv.isNullOrBlank()
+    ) {
+      create("release") {
+        storeFile = file(ksPath)
+        storePassword = ksPassword
+        keyAlias = keyAliasEnv
+        keyPassword = keyPasswordEnv
+      }
+    }
   }
 
   buildTypes {
     release {
       isMinifyEnabled = false
+      signingConfigs.findByName("release")?.let { signingConfig = it }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

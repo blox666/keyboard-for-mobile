@@ -312,18 +312,33 @@ object GitHubUpdateChecker {
 
     var conn: HttpURLConnection? = null
     return try {
-      conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-        instanceFollowRedirects = true
-        connectTimeout = CONNECT_TIMEOUT_MS
-        readTimeout = DOWNLOAD_TIMEOUT_MS
-        setRequestProperty("User-Agent", "QuickKeys-Android")
+      var currentUrl = urlStr
+      var redirects = 0
+      while (true) {
+        conn?.disconnect()
+        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+          instanceFollowRedirects = false
+          connectTimeout = CONNECT_TIMEOUT_MS
+          readTimeout = DOWNLOAD_TIMEOUT_MS
+          setRequestProperty("User-Agent", "QuickKeys-Android")
+        }
+        val code = conn.responseCode
+        if (code in setOf(301, 302, 303, 307, 308)) {
+          val location = conn.getHeaderField("Location") ?: return null
+          redirects++
+          if (redirects > 5) return null
+          currentUrl = URL(URL(currentUrl), location).toString()
+          continue
+        }
+        if (code !in 200..299) return null
+        break
       }
-      if (conn.responseCode !in 200..299) return null
-      val total = conn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
+      val activeConn = conn ?: return null
+      val total = activeConn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
       var downloaded = 0L
       var lastPct = -1
 
-      conn.inputStream.use { input ->
+      activeConn.inputStream.use { input ->
         tmp.outputStream().use { output ->
           val buffer = ByteArray(16 * 1024)
           while (true) {
@@ -341,7 +356,13 @@ object GitHubUpdateChecker {
           }
         }
       }
-      if (tmp.exists() && tmp.length() > 0L) {
+      // Verify file is non-empty, not truncated, and begins with valid ZIP/APK magic bytes (PK\x03\x04)
+      val sizeOk = tmp.exists() && tmp.length() > 100_000L && (total <= 0L || tmp.length() == total)
+      val headerOk = sizeOk && tmp.inputStream().use { s ->
+        val h = ByteArray(4)
+        s.read(h) == 4 && h[0] == 0x50.toByte() && h[1] == 0x4B.toByte() && h[2] == 0x03.toByte() && h[3] == 0x04.toByte()
+      }
+      if (headerOk) {
         if (dest.exists()) dest.delete()
         if (tmp.renameTo(dest)) dest else null
       } else {

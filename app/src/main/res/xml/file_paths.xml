@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="stickers"
+        path="stickers/" />
+    <files-path
+        name="online_stickers"
+        path="online_stickers/files/" />
+    <files-path
+        name="klipy_files"
+        path="klipy_cache/files/" />
+    <files-path
+        name="updates"
+        path="updates/" />
+</paths>

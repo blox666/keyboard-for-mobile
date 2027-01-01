@@ -1,0 +1,88 @@
+QUICKKEYS KEYBOARD - RESUME CHECKLIST (FOR TOMORROW)
+====================================================
+Saved: 2026-12-30 01:46 AM IST
+Project: c:\Users\rohit\Documents\keyboard
+Phone used: 2607DPC18I (adb serial: 4ebd7b4d)
+Android Studio: Rabbit 3 | 2026.2.3 Patch 1
+Android CLI: C:\Users\rohit\AppData\AndroidCLI\android.exe
+Android SDK: C:\Users\rohit\AppData\Local\Android\Sdk
+Java Home (for Gradle): C:\Program Files\Android\Android Studio\jbr
+
+----------------------------------------------------
+1. ALREADY DONE
+----------------------------------------------------
+[x] Installed & initialized Google android CLI (v1.1.17205650).
+[x] Scaffolded QuickKeys Android project (minSdk 24, compileSdk/targetSdk 37).
+[x] Connected to Android Studio (`android studio check` -> READY QuickKeys).
+[x] Built core QuickKeys IME keyboard & installed v1 on phone (4ebd7b4d):
+    - QWERTY, Shift / double-tap Caps Lock, ?123, =\<, Emoji panel
+    - Optional number row, press-and-hold Backspace repeat
+    - Spacebar swipe cursor control, double-tap Space for ". "
+    - Adaptive Enter key, key popup preview, haptics, sound, auto-cap
+    - 4 themes: System, Light, Dark, Ocean
+    - Companion app with Enable / Select buttons + Try Your Keyboard box
+[x] Implemented the 30,000-word suggestion dictionary & 3-slot bar (code written, build paused):
+    - app/src/main/assets/en_words.txt (30,000 cleaned English words + frequencies, ~377 KB)
+    - app/src/main/assets/en_bigrams.txt (common sentence-context bigrams)
+    - app/src/main/kotlin/com/example/quickkeys/ime/SuggestionEngine.kt
+      (middle slot = most probable word from sentence context, left = #2, right = #3)
+    - app/src/test/kotlin/com/example/quickkeys/ime/SuggestionEngineTest.kt
+    - app/src/main/kotlin/com/example/quickkeys/ime/KeyboardThemePalette.kt
+      (added suggestionBarBg, suggestionCenterBg, suggestionDivider for all themes)
+    - app/src/main/kotlin/com/example/quickkeys/settings/KeyboardSettings.kt
+      (added suggestionsEnabled toggle, default true)
+    - app/src/main/kotlin/com/example/quickkeys/ui/main/MainScreen.kt
+      (added "Word suggestions" switch in Settings)
+    - app/src/main/kotlin/com/example/quickkeys/ime/QuickKeysImeService.kt
+      (loads dictionary async, shows 3-slot bar on top of keyboard, replaces prefix on tap,
+       learns user words/bigrams, updates on cursor move, hides in password/email/URL/number fields)
+
+----------------------------------------------------
+2. WHAT NEEDS TO BE DONE TOMORROW (IN ORDER)
+----------------------------------------------------
+Step 1: Verify Android Studio connection & phone
+  C:\Users\rohit\AppData\AndroidCLI\android.exe studio check
+  C:\Users\rohit\AppData\Local\Android\Sdk\platform-tools\adb.exe devices -l
+  (Plug phone in with USB debugging enabled if not connected.)
+
+Step 2: Run unit tests & build the updated debug APK
+  $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+  .\gradlew.bat testDebugUnitTest assembleDebug
+  (Fix any compile/test errors if any appear. Note: previous build paused at compileDebugKotlin.)
+
+Step 3: Analyze changed files in Android Studio (optional quick check)
+  C:\Users\rohit\AppData\AndroidCLI\android.exe studio analyze-file C:/Users/rohit/Documents/keyboard/app/src/main/kotlin/com/example/quickkeys/ime/SuggestionEngine.kt
+  C:\Users\rohit\AppData\AndroidCLI\android.exe studio analyze-file C:/Users/rohit/Documents/keyboard/app/src/main/kotlin/com/example/quickkeys/ime/QuickKeysImeService.kt
+
+Step 4: Install & launch the updated APK on the phone
+  C:\Users\rohit\AppData\AndroidCLI\android.exe run --device=4ebd7b4d --apks="c:\Users\rohit\Documents\keyboard\app\build\outputs\apk\debug\app-debug.apk" --activity="com.example.quickkeys.MainActivity"
+
+Step 5: Manual test checklist on phone ("Try Your Keyboard" box)
+  [ ] Suggestion bar appears on top of keyboard with 3 slots.
+  [ ] Middle slot is highlighted/bold (most probable word from sentence).
+  [ ] Type "wo"        -> 3 words starting with "wo", most common in middle ("would").
+  [ ] Type "hello wo"  -> "world" moves to the middle slot.
+  [ ] Type "one wo"    -> "word" moves to the middle slot.
+  [ ] Type "hard wo"   -> "work" moves to the middle slot.
+  [ ] Type "new yo"    -> "york" moves to the middle slot.
+  [ ] Type "thank "    -> "you" appears in the middle slot (next-word prediction).
+  [ ] Type "Hello Wo"  -> "World" (matches capitalization).
+  [ ] Tap a suggestion -> replaces prefix cleanly and adds a trailing space.
+  [ ] Toggle "Word suggestions" off/on in QuickKeys settings -> bar hides/shows live.
+  [ ] Check all 4 themes (System, Light, Dark, Ocean) look crisp with the suggestion bar.
+  [ ] Check password/number fields hide the suggestion bar.
+
+----------------------------------------------------
+3. NOTES / OPTIONAL NEXT IMPROVEMENTS
+----------------------------------------------------
+- AGP 9.0.1 prints a non-blocking warning that compileSdk 37.0 is newer than tested 36.1.
+- Optional future upgrades:
+  - Persist learned user words & bigrams to app private storage across restarts.
+  - Larger bigram table or trigram context model for even smarter middle-slot ranking.
+  - Swipe/glide typing, autocorrect on spacebar, key height slider, extra languages.
+  - In-app preview / quick switch shortcut.
+
+----------------------------------------------------
+QUICK PROMPT TO PASTE TOMORROW
+----------------------------------------------------
+"Read TODO_TOMORROW.txt and finish building, testing, and installing the QuickKeys word suggestions update on my phone."

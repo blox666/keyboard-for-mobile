@@ -1,13 +1,8 @@
 package com.example.quickkeys.update
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.example.quickkeys.settings.KeyboardPreferences
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -29,8 +24,9 @@ sealed class UpdateCheckResult {
 }
 
 /**
- * Checks GitHub Releases once per day for a newer QuickKeys APK and downloads/launches
- * Android's package installer via FileProvider.
+ * Checks GitHub Releases once per day for a newer QuickKeys version and lets the user
+ * open the official GitHub Release download page in their browser.
+ * Does NOT request REQUEST_INSTALL_PACKAGES so sideloaded builds stay Play-Protect-friendly.
  */
 object GitHubUpdateChecker {
   const val GITHUB_OWNER = "blox666"
@@ -44,7 +40,6 @@ object GitHubUpdateChecker {
   const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
   private const val CONNECT_TIMEOUT_MS = 10_000
   private const val READ_TIMEOUT_MS = 15_000
-  private const val DOWNLOAD_TIMEOUT_MS = 60_000
 
   fun shouldAutoCheck(lastCheckMs: Long, nowMs: Long): Boolean {
     if (lastCheckMs <= 0L) return true
@@ -298,120 +293,5 @@ object GitHubUpdateChecker {
     } finally {
       conn?.disconnect()
     }
-  }
-
-  fun downloadApk(
-    context: Context,
-    info: ReleaseUpdateInfo,
-    onProgress: (Int) -> Unit = {},
-  ): File? {
-    val urlStr = info.apkDownloadUrl ?: return null
-    val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }
-    val dest = File(updatesDir, "QuickKeys-update.apk")
-    val tmp = File(updatesDir, "QuickKeys-update.apk.part")
-
-    var conn: HttpURLConnection? = null
-    return try {
-      var currentUrl = urlStr
-      var redirects = 0
-      while (true) {
-        conn?.disconnect()
-        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-          instanceFollowRedirects = false
-          connectTimeout = CONNECT_TIMEOUT_MS
-          readTimeout = DOWNLOAD_TIMEOUT_MS
-          setRequestProperty("User-Agent", "QuickKeys-Android")
-        }
-        val code = conn.responseCode
-        if (code in setOf(301, 302, 303, 307, 308)) {
-          val location = conn.getHeaderField("Location") ?: return null
-          redirects++
-          if (redirects > 5) return null
-          currentUrl = URL(URL(currentUrl), location).toString()
-          continue
-        }
-        if (code !in 200..299) return null
-        break
-      }
-      val activeConn = conn ?: return null
-      val total = activeConn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
-      var downloaded = 0L
-      var lastPct = -1
-
-      activeConn.inputStream.use { input ->
-        tmp.outputStream().use { output ->
-          val buffer = ByteArray(16 * 1024)
-          while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            output.write(buffer, 0, read)
-            downloaded += read
-            if (total > 0L) {
-              val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
-              if (pct != lastPct) {
-                lastPct = pct
-                onProgress(pct)
-              }
-            }
-          }
-        }
-      }
-      // Verify file is non-empty, not truncated, and begins with valid ZIP/APK magic bytes (PK\x03\x04)
-      val sizeOk = tmp.exists() && tmp.length() > 100_000L && (total <= 0L || tmp.length() == total)
-      val headerOk = sizeOk && tmp.inputStream().use { s ->
-        val h = ByteArray(4)
-        s.read(h) == 4 && h[0] == 0x50.toByte() && h[1] == 0x4B.toByte() && h[2] == 0x03.toByte() && h[3] == 0x04.toByte()
-      }
-      if (headerOk) {
-        if (dest.exists()) dest.delete()
-        if (tmp.renameTo(dest)) dest else null
-      } else {
-        tmp.delete()
-        null
-      }
-    } catch (_: Exception) {
-      tmp.delete()
-      null
-    } finally {
-      conn?.disconnect()
-    }
-  }
-
-  fun canInstallPackages(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      context.packageManager.canRequestPackageInstalls()
-    } else {
-      true
-    }
-
-  fun openUnknownSourcesSettings(context: Context) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val intent = Intent(
-        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-        Uri.parse("package:${context.packageName}"),
-      ).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      }
-      context.startActivity(intent)
-    }
-  }
-
-  fun installApk(context: Context, apkFile: File): Boolean {
-    if (!canInstallPackages(context)) {
-      openUnknownSourcesSettings(context)
-      return false
-    }
-    val uri = FileProvider.getUriForFile(
-      context,
-      "${context.packageName}.fileprovider",
-      apkFile,
-    )
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(uri, "application/vnd.android.package-archive")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    context.startActivity(intent)
-    return true
   }
 }

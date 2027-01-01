@@ -51,7 +51,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -145,9 +144,6 @@ fun MainScreen(
   var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
   var updateStatus by remember { mutableStateOf<String?>(null) }
   var isCheckingUpdate by remember { mutableStateOf(false) }
-  var isDownloadingUpdate by remember { mutableStateOf(false) }
-  var downloadProgress by remember { mutableStateOf(0) }
-  var downloadedApkFile by remember { mutableStateOf<java.io.File?>(null) }
 
   fun runUpdateCheck(force: Boolean) {
     if (isCheckingUpdate) return
@@ -161,7 +157,6 @@ fun MainScreen(
       when (result) {
         is UpdateCheckResult.UpdateAvailable -> {
           availableUpdate = result.info
-          downloadedApkFile = null
           updateStatus = "New version ${result.info.tagName} is available!"
         }
         is UpdateCheckResult.UpToDate -> {
@@ -384,46 +379,11 @@ fun MainScreen(
     availableUpdate = availableUpdate,
     updateStatus = updateStatus,
     isCheckingUpdate = isCheckingUpdate,
-    isDownloadingUpdate = isDownloadingUpdate,
-    downloadProgress = downloadProgress,
     onCheckUpdatesClick = { runUpdateCheck(force = true) },
-    onDownloadInstallUpdateClick = {
+    onDownloadUpdateClick = {
       val info = availableUpdate ?: return@QuickKeysHomeContent
-      val existing = downloadedApkFile
-      if (existing != null && existing.exists()) {
-        val launched = GitHubUpdateChecker.installApk(context, existing)
-        if (!launched) {
-          updateStatus = "Allow 'Install unknown apps' for QuickKeys, then tap Install again."
-        }
-        return@QuickKeysHomeContent
-      }
-      if (info.apkDownloadUrl.isNullOrBlank()) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)))
-        return@QuickKeysHomeContent
-      }
-      if (isDownloadingUpdate) return@QuickKeysHomeContent
-      isDownloadingUpdate = true
-      downloadProgress = 0
-      updateStatus = "Downloading ${info.tagName}…"
-      scope.launch {
-        val file = withContext(Dispatchers.IO) {
-          GitHubUpdateChecker.downloadApk(context, info) { pct ->
-            downloadProgress = pct
-          }
-        }
-        isDownloadingUpdate = false
-        if (file != null && file.exists()) {
-          downloadedApkFile = file
-          val launched = GitHubUpdateChecker.installApk(context, file)
-          updateStatus = if (launched) {
-            "Opening installer for ${info.tagName}…"
-          } else {
-            "Allow 'Install unknown apps' for QuickKeys, then tap Install again."
-          }
-        } else {
-          updateStatus = "Download failed — tap Open Release to download in browser."
-        }
-      }
+      val url = info.apkDownloadUrl?.takeIf { it.isNotBlank() } ?: info.htmlUrl
+      context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     },
     onOpenReleasePageClick = {
       val url = availableUpdate?.htmlUrl ?: GitHubUpdateChecker.RELEASES_PAGE_URL
@@ -550,10 +510,8 @@ internal fun QuickKeysHomeContent(
   availableUpdate: ReleaseUpdateInfo? = null,
   updateStatus: String? = null,
   isCheckingUpdate: Boolean = false,
-  isDownloadingUpdate: Boolean = false,
-  downloadProgress: Int = 0,
   onCheckUpdatesClick: () -> Unit = {},
-  onDownloadInstallUpdateClick: () -> Unit = {},
+  onDownloadUpdateClick: () -> Unit = {},
   onOpenReleasePageClick: () -> Unit = {},
   showThemeCreator: Boolean = false,
   stickers: List<StickerEntry> = emptyList(),
@@ -630,12 +588,6 @@ internal fun QuickKeysHomeContent(
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
               )
             }
-            if (isDownloadingUpdate) {
-              LinearProgressIndicator(
-                progress = { (downloadProgress / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
-              )
-            }
             if (!updateStatus.isNullOrBlank()) {
               Text(
                 text = updateStatus,
@@ -648,14 +600,10 @@ internal fun QuickKeysHomeContent(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Button(
-                onClick = onDownloadInstallUpdateClick,
-                enabled = !isDownloadingUpdate,
+                onClick = onDownloadUpdateClick,
                 modifier = Modifier.weight(1f),
               ) {
-                Text(
-                  if (isDownloadingUpdate) "Downloading $downloadProgress%"
-                  else "Download & Install",
-                )
+                Text("Download Update")
               }
               TextButton(onClick = onOpenReleasePageClick) {
                 Text("GitHub")
@@ -733,7 +681,7 @@ internal fun QuickKeysHomeContent(
             }
             OutlinedButton(
               onClick = onCheckUpdatesClick,
-              enabled = !isCheckingUpdate && !isDownloadingUpdate,
+              enabled = !isCheckingUpdate,
             ) {
               Text(if (isCheckingUpdate) "Checking…" else "Check")
             }

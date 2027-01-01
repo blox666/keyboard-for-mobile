@@ -9,7 +9,4 @@
     <files-path
         name="klipy_files"
         path="klipy_cache/files/" />
-    <files-path
-        name="updates"
-        path="updates/" />
 </paths>

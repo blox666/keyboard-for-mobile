@@ -103,7 +103,6 @@ class QuickKeysImeService : InputMethodService() {
   private var currentEnterAction = EditorInfo.IME_ACTION_NONE
   private var currentIsPhoneField = false
   private var isAwaitingOtp = false
-  private var pendingOtpAfterPermission = false
   private var otpStatusMessage: String? = null
   private val otpTimeoutRunnable = Runnable {
     if (isAwaitingOtp) {
@@ -370,7 +369,6 @@ class QuickKeysImeService : InputMethodService() {
     mainHandler.removeCallbacks(saveLearningRunnable)
     mainHandler.removeCallbacks(otpTimeoutRunnable)
     mainHandler.removeCallbacks(clearOtpStatusRunnable)
-    OtpNotificationListenerService.stopWaiting()
     isAwaitingOtp = false
     try {
       clipboardManager.removePrimaryClipChangedListener(primaryClipListener)
@@ -498,12 +496,7 @@ class QuickKeysImeService : InputMethodService() {
     val isNumeric = isNumericField(editorInfo)
     currentIsPhoneField = isPhoneField(editorInfo)
     mode = if (isNumeric) KeyboardMode.DIALPAD else KeyboardMode.ALPHA
-    if (mode == KeyboardMode.DIALPAD && pendingOtpAfterPermission &&
-      OtpNotificationListenerService.isNotificationAccessEnabled(this)
-    ) {
-      pendingOtpAfterPermission = false
-      startOtpWait(refreshUi = false)
-    } else if (!isNumeric && isAwaitingOtp) {
+    if (!isNumeric && isAwaitingOtp) {
       stopOtpWait(null, refreshUi = false)
     }
     isOptionsMenuOpen = false
@@ -852,7 +845,7 @@ class QuickKeysImeService : InputMethodService() {
     val status = otpStatusMessage
     val labelText = when {
       status != null -> status
-      active -> "Waiting for OTP… (Tap to cancel)"
+      active -> "Copy OTP to auto-paste… (Tap to cancel)"
       else -> "Auto-Enter OTP"
     }
     val fillColor = when {
@@ -925,11 +918,14 @@ class QuickKeysImeService : InputMethodService() {
       stopOtpWait("OTP auto-enter cancelled")
       return
     }
-    if (!OtpNotificationListenerService.isNotificationAccessEnabled(this)) {
-      pendingOtpAfterPermission = true
-      showOtpStatus("Enable Notification Access → QuickKeys", autoClearMs = 4500L)
-      OtpNotificationListenerService.openNotificationAccessSettings(this)
-      return
+    // First check if a copied OTP is already sitting in the clipboard
+    val latestClip = resolveLatestClipText()
+    if (!latestClip.isNullOrBlank()) {
+      val existingOtp = OtpExtractor.extract(latestClip, requireKeyword = false)
+      if (existingOtp != null) {
+        onOtpDetected(existingOtp)
+        return
+      }
     }
     startOtpWait(refreshUi = true)
   }
@@ -939,9 +935,6 @@ class QuickKeysImeService : InputMethodService() {
     mainHandler.removeCallbacks(clearOtpStatusRunnable)
     otpStatusMessage = null
     isAwaitingOtp = true
-    OtpNotificationListenerService.startWaiting { otp ->
-      onOtpDetected(otp)
-    }
     mainHandler.postDelayed(otpTimeoutRunnable, OTP_WAIT_TIMEOUT_MS)
     if (refreshUi && !isServiceDestroyed && mode == KeyboardMode.DIALPAD) {
       refreshTopBarIfNeeded(force = true)
@@ -950,7 +943,6 @@ class QuickKeysImeService : InputMethodService() {
 
   private fun stopOtpWait(message: String?, refreshUi: Boolean = true) {
     mainHandler.removeCallbacks(otpTimeoutRunnable)
-    OtpNotificationListenerService.stopWaiting()
     isAwaitingOtp = false
     if (message != null) {
       showOtpStatus(message, autoClearMs = 2500L)
@@ -970,7 +962,6 @@ class QuickKeysImeService : InputMethodService() {
 
   private fun onOtpDetected(otp: String) {
     mainHandler.removeCallbacks(otpTimeoutRunnable)
-    OtpNotificationListenerService.stopWaiting()
     isAwaitingOtp = false
     if (isServiceDestroyed) return
     val ic = currentInputConnection

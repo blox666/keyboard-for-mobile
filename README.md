@@ -14,13 +14,13 @@ A fast, customizable Android keyboard built with Kotlin & Jetpack Compose.
 2. Tap it to install (allow *Install unknown apps* if prompted).
 3. Open **QuickKeys**, tap **1. Manage Keyboards** → enable **QuickKeys**, then tap **2. Switch Keyboard**.
 
-Once installed, QuickKeys **automatically checks GitHub Releases once a day** when you open the app (or tap **Check** in the Setup card anytime) and lets you download & install updates in one tap.
+Once installed, QuickKeys **automatically checks GitHub Releases once a day** when you open the app (or tap **Check** in the Setup card anytime) and opens the latest GitHub Release download link in your browser in one tap.
 
 ## Features
 
 - **Fast typing engine:** Multi-touch `FastKeyboardView` with smart autocorrect, slang/shortcut protection, persistent word & sentence learning, and long-press suggestion deletion.
 - **Dictionary:** Nearly 30,000 English, modern chat, tech, and Indian-English words.
-- **Numeric Dialpad & Auto-Enter OTP:** Automatically opens on phone, number, PIN, and OTP fields in apps & websites (plus 1-tap dialpad icon on the top bar), with opt-in **Auto-Enter OTP** via Notification Access.
+- **Numeric Dialpad & Auto-Enter OTP:** Automatically opens on phone, number, PIN, and OTP fields in apps & websites (plus 1-tap dialpad icon on the top bar), with **1-tap clipboard Auto-Enter OTP** (no Notification Access required).
 - **Themes & Live Backgrounds:** Built-in animated themes (`Aurora`, `Cyber`, `Lava`, `Galaxy`, `RGB Wave`, `Matrix`, `Fireflies`), custom **2- or 3-color spectrum animated gradients**, **Photo/GIF** upload, and **muted looping Video** upload.
 - **Emoji Panel:** Continuous smooth scrolling across 1,650+ emojis (including all 254 country & territory flags) with auto-hiding of unsupported split ZWJ glyphs.
 - **Stickers, GIFs & Memes:** Saved local stickers, GitHub online sticker packs, and live KLIPY search via Cloudflare Worker proxy.
@@ -46,5 +46,6 @@ Whenever you edit the app:
 ## Privacy
 
 - No API keys are bundled in this repository or APK.
-- **Auto-Enter OTP** only inspects notifications while explicitly armed after tapping the button.
+- **No sensitive permissions:** Does **not** request `BIND_NOTIFICATION_LISTENER_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, or `REQUEST_INSTALL_PACKAGES`.
+- **Auto-Enter OTP** only reads a copied OTP from your clipboard after you explicitly tap the button.
 - Passwords, emails, URLs, and numeric fields never record learning data or send text to AI.

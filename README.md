@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/quickkeys_icon_512.png" alt="QuickKeys Icon" width="128" />
+</p>
+
 # QuickKeys — Keyboard for Mobile
 
 A fast, customizable Android keyboard built with Kotlin & Jetpack Compose.

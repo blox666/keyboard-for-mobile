@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal lightning bolt + spacebar spark inside Android's 66dp safe zone -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M57,33L42,56h10l-3,13l17,-23h-10z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M43,72h22a2,2 0 0,1 0,4h-22a2,2 0 0,1 0,-4z" />
+</vector>
